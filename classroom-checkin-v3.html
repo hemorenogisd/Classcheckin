@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Class Check-In</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:      #FBF6EC;
+    --paper-deep: #F4E9D6;
+    --card:       #FFFDF8;
+    --ink:        #3A4A3F;
+    --ink-soft:   #6E7E71;
+    --line:       #E7DFD0;
+
+    --sage:   #7FA694;   /* Great   */
+    --honey:  #EFC77A;   /* Okay    */
+    --sky:    #A8B8D8;   /* Tired   */
+    --coral:  #E8917A;   /* Support */
+
+    --tint-1: #E9F1EA;
+    --tint-2: #FBEFD6;
+    --tint-3: #EAF0F7;
+    --tint-4: #FBE8E1;
+
+    --radius: 26px;
+    --radius-sm: 16px;
+    --shadow: 0 10px 24px rgba(58, 74, 63, .10);
+    --shadow-press: 0 4px 10px rgba(58, 74, 63, .12);
+
+    --display: 'Fredoka', system-ui, sans-serif;
+    --body:    'Nunito', system-ui, sans-serif;
+  }
+
+  *{ box-sizing:border-box; margin:0; padding:0; }
+  html, body{ height:100%; }
+
+  body{
+    font-family: var(--body);
+    color: var(--ink);
+    background: radial-gradient(120% 120% at 50% 0%, #FCF3E4 0%, var(--paper) 45%, var(--paper-deep) 100%);
+    -webkit-font-smoothing: antialiased;
+    min-height: 100dvh;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    touch-action: manipulation;
+  }
+
+  /* ---------- ambient drifting bubbles ---------- */
+  #ambient{ position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+  .bubble{ position:absolute; bottom:-20vh; border-radius:50%; opacity:.16; animation:rise linear infinite; }
+  @keyframes rise{
+    0%{ transform:translateY(0) scale(1); opacity:0; }
+    12%{ opacity:.18; } 88%{ opacity:.18; }
+    100%{ transform:translateY(-125vh) scale(1.15); opacity:0; }
+  }
+
+  /* ---------- screen scaffolding ---------- */
+  .stage{ position:relative; z-index:1; min-height:100dvh; display:grid; place-items:center;
+          padding: clamp(16px, 3vw, 40px); overflow-y:auto; }
+  .screen{ width:100%; max-width:1100px; text-align:center; display:none; animation:screen-in .32s ease both; }
+  .screen.active{ display:block; }
+  @keyframes screen-in{ from{ opacity:0; transform:translateY(14px);} to{ opacity:1; transform:translateY(0);} }
+
+  .eyebrow{ font-weight:700; letter-spacing:.14em; text-transform:uppercase;
+            font-size:clamp(.72rem,1.4vw,.9rem); color:var(--ink-soft); margin-bottom:.5rem; }
+  h1{ font-family:var(--display); font-weight:600; line-height:1.05;
+      font-size:clamp(2rem,5vw,3.4rem); margin-bottom:.35em; }
+  .subtitle{ font-family:var(--display); font-weight:500; font-size:clamp(1.15rem,2.8vw,1.9rem);
+             color:var(--ink-soft); margin-bottom:clamp(1.3rem,3.2vh,2.2rem); }
+
+  /* ---------- number grid ---------- */
+  .number-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(clamp(84px,10vw,120px),1fr));
+                gap:clamp(12px,1.6vw,20px); justify-content:center; }
+  .num-btn{ font-family:var(--display); font-weight:600; font-size:clamp(1.7rem,4vw,2.8rem);
+            color:var(--ink); border:none; border-radius:var(--radius-sm);
+            min-height:clamp(78px,13vh,128px); cursor:pointer; box-shadow:var(--shadow);
+            transition:transform .12s ease, box-shadow .12s ease, filter .12s ease;
+            display:flex; align-items:center; justify-content:center; line-height:1; }
+  .num-btn:nth-child(4n+1){ background:var(--tint-1); }
+  .num-btn:nth-child(4n+2){ background:var(--tint-2); }
+  .num-btn:nth-child(4n+3){ background:var(--tint-3); }
+  .num-btn:nth-child(4n+4){ background:var(--tint-4); }
+
+  /* ---------- feeling buttons ---------- */
+  .feel-grid{ display:grid; grid-template-columns:repeat(4,1fr); gap:clamp(14px,2vw,24px); }
+  @media (max-width:900px){ .feel-grid{ grid-template-columns:repeat(2,1fr); } }
+  .feel-btn{ border:none; border-radius:var(--radius); min-height:clamp(150px,32vh,250px);
+             cursor:pointer; box-shadow:var(--shadow);
+             transition:transform .12s ease, box-shadow .12s ease, filter .12s ease;
+             display:flex; flex-direction:column; align-items:center; justify-content:center;
+             gap:.35em; padding:1rem; }
+  .feel-btn .emoji{ font-size:clamp(3rem,7.5vw,4.8rem); line-height:1; }
+  .feel-btn .label{ font-family:var(--display); font-weight:600; font-size:clamp(1.15rem,2.6vw,1.7rem); }
+  .feel-btn.great{ background:var(--sage); color:#fff; }
+  .feel-btn.okay{ background:var(--honey); color:var(--ink); }
+  .feel-btn.tired{ background:var(--sky); color:var(--ink); }
+  .feel-btn.support{ background:var(--coral); color:#fff; }
+
+  .num-btn:hover, .feel-btn:hover{ filter:brightness(1.02); }
+  .num-btn:active, .feel-btn:active{ transform:scale(.96); box-shadow:var(--shadow-press); filter:brightness(.97); }
+
+  button:focus-visible, input:focus-visible{ outline:4px solid var(--ink); outline-offset:3px; }
+
+  .muted-msg{ font-family:var(--display); color:var(--ink-soft); font-size:clamp(1.1rem,2.4vw,1.5rem);
+              background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
+              padding:1.6em; box-shadow:var(--shadow); }
+
+  /* ---------- back button ---------- */
+  .back-btn{ position:absolute; top:clamp(14px,3vh,30px); left:clamp(14px,3vw,30px); z-index:2;
+             font-family:var(--body); font-weight:700; font-size:clamp(.95rem,1.8vw,1.1rem);
+             color:var(--ink-soft); background:rgba(255,255,255,.75); border:none; border-radius:999px;
+             padding:.6em 1.2em; cursor:pointer; box-shadow:var(--shadow); display:none; transition:transform .12s ease; }
+  .back-btn:active{ transform:scale(.94); }
+
+  /* ---------- confirmation ---------- */
+  .check-ring{ width:clamp(118px,20vh,180px); height:clamp(118px,20vh,180px); margin:0 auto clamp(1rem,3vh,1.7rem);
+               border-radius:50%; background:var(--sage); display:grid; place-items:center;
+               box-shadow:0 16px 36px rgba(127,166,148,.38); animation:pop .45s cubic-bezier(.2,.9,.3,1.3) both; }
+  @keyframes pop{ from{ transform:scale(0);} to{ transform:scale(1);} }
+  .check-ring svg{ width:55%; height:55%; }
+  .check-ring path{ fill:none; stroke:#fff; stroke-width:7; stroke-linecap:round; stroke-linejoin:round;
+                    stroke-dasharray:60; stroke-dashoffset:60; animation:draw .5s .28s ease forwards; }
+  @keyframes draw{ to{ stroke-dashoffset:0; } }
+  #support-note{ display:none; font-family:var(--display); font-weight:500; color:var(--coral);
+                 font-size:clamp(1rem,2.2vw,1.4rem); margin-top:.6em; }
+
+  /* ---------- teacher lock (student home only) ---------- */
+  .lock-btn{ position:fixed; right:16px; bottom:16px; z-index:5; width:52px; height:52px; border-radius:50%;
+             border:none; background:rgba(255,255,255,.55); color:var(--ink-soft); font-size:1.3rem;
+             cursor:pointer; box-shadow:var(--shadow); display:none; align-items:center; justify-content:center;
+             transition:transform .12s ease, opacity .2s ease; opacity:.55; }
+  .lock-btn:hover{ opacity:1; } .lock-btn:active{ transform:scale(.92); }
+
+  /* ---------- PIN screen ---------- */
+  .pin-card{ background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
+             box-shadow:var(--shadow); padding:clamp(1.4rem,4vw,2.4rem); max-width:360px; margin:0 auto; }
+  .pin-dots{ display:flex; gap:14px; justify-content:center; margin:1.2rem 0 1.6rem; min-height:20px; }
+  .pin-dots span{ width:16px; height:16px; border-radius:50%; background:var(--line); transition:background .15s ease; }
+  .pin-dots span.filled{ background:var(--sage); }
+  .pin-card.err{ animation:shake .35s ease; }
+  @keyframes shake{ 0%,100%{transform:translateX(0);} 20%{transform:translateX(-8px);} 40%{transform:translateX(8px);}
+                    60%{transform:translateX(-6px);} 80%{transform:translateX(6px);} }
+  .keypad{ display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
+  .keypad button{ font-family:var(--display); font-weight:600; font-size:1.6rem; color:var(--ink);
+                  background:var(--tint-1); border:none; border-radius:var(--radius-sm); padding:.7em 0;
+                  cursor:pointer; transition:transform .1s ease, filter .1s ease; }
+  .keypad button.util{ background:var(--paper-deep); font-size:1.2rem; }
+  .keypad button:active{ transform:scale(.94); filter:brightness(.97); }
+  .pin-cancel{ margin-top:1.2rem; background:none; border:none; color:var(--ink-soft); font-family:var(--body);
+               font-weight:700; font-size:1rem; cursor:pointer; }
+
+  /* ---------- dashboard ---------- */
+  #screen-dash{ max-width:1180px; text-align:left; }
+  .dash-head{ display:flex; align-items:center; justify-content:space-between; gap:1rem;
+              flex-wrap:wrap; margin-bottom:1.4rem; }
+  .dash-head h1{ margin:0; font-size:clamp(1.6rem,3.4vw,2.4rem); }
+  .dash-date{ color:var(--ink-soft); font-family:var(--display); font-weight:500; }
+  .btn{ font-family:var(--body); font-weight:700; border:none; border-radius:999px; padding:.7em 1.4em;
+        cursor:pointer; font-size:1rem; transition:transform .1s ease, filter .1s ease; box-shadow:var(--shadow); }
+  .btn:active{ transform:scale(.96); }
+  .btn.primary{ background:var(--sage); color:#fff; }
+  .btn.ghost{ background:var(--card); color:var(--ink); border:1px solid var(--line); box-shadow:none; }
+  .btn.tiny{ padding:.4em .9em; font-size:.9rem; }
+  .btn.danger{ background:#fff; color:var(--coral); border:1px solid var(--coral); box-shadow:none; }
+
+  .dash-grid{ display:grid; grid-template-columns:1.2fr 1fr; gap:clamp(16px,2vw,26px); align-items:start; }
+  @media (max-width:880px){ .dash-grid{ grid-template-columns:1fr; } }
+
+  .panel{ background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
+          box-shadow:var(--shadow); padding:clamp(1.1rem,2.4vw,1.7rem); }
+  .panel h2{ font-family:var(--display); font-weight:600; font-size:1.25rem; margin-bottom:1rem; }
+  .panel .hint{ color:var(--ink-soft); font-size:.9rem; margin-bottom:1rem; }
+
+  .period-row{ display:grid; grid-template-columns:auto 1fr auto auto; gap:.7rem; align-items:center;
+               padding:.7rem; border:1px solid var(--line); border-radius:var(--radius-sm); margin-bottom:.7rem;
+               background:var(--paper); }
+  .period-row.active{ border-color:var(--sage); box-shadow:0 0 0 2px rgba(127,166,148,.25) inset; }
+  .active-dot{ width:34px; height:34px; border-radius:50%; border:2px solid var(--line); background:#fff;
+               cursor:pointer; display:grid; place-items:center; flex:none; transition:border-color .15s ease; }
+  .active-dot .inner{ width:16px; height:16px; border-radius:50%; background:transparent; transition:background .15s ease; }
+  .period-row.active .active-dot{ border-color:var(--sage); }
+  .period-row.active .active-dot .inner{ background:var(--sage); }
+  .pname{ font-family:var(--body); font-weight:700; font-size:1.05rem; color:var(--ink);
+          border:1px solid transparent; background:transparent; border-radius:10px; padding:.35em .5em; width:100%; }
+  .pname:hover, .pname:focus{ border-color:var(--line); background:#fff; }
+  .stepper{ display:flex; align-items:center; gap:.35rem; }
+  .stepper button{ width:38px; height:38px; border-radius:12px; border:1px solid var(--line); background:#fff;
+                   font-size:1.3rem; font-family:var(--display); color:var(--ink); cursor:pointer; line-height:1; }
+  .stepper button:active{ transform:scale(.92); }
+  .stepper input{ width:56px; text-align:center; font-family:var(--display); font-weight:600; font-size:1.1rem;
+                  border:1px solid var(--line); border-radius:12px; padding:.35em; color:var(--ink); background:#fff; }
+  .row-del{ background:none; border:none; color:var(--ink-soft); font-size:1.2rem; cursor:pointer; padding:.3em .5em; border-radius:10px; }
+  .row-del:hover{ color:var(--coral); background:#fff; }
+  .row-del.confirm{ color:#fff; background:var(--coral); font-size:.8rem; font-weight:700; font-family:var(--body); }
+
+  .active-badge{ display:inline-block; background:var(--tint-2); color:var(--ink); font-weight:700;
+                 font-size:.85rem; border-radius:999px; padding:.25em .8em; margin-left:.5rem; }
+
+  /* donut */
+  .donut-wrap{ display:flex; flex-direction:column; align-items:center; gap:1.2rem; }
+  .donut{ position:relative; width:clamp(180px,26vw,240px); height:clamp(180px,26vw,240px); }
+  .donut svg{ width:100%; height:100%; transform:rotate(-90deg); }
+  .donut .seg{ fill:none; stroke-width:16; stroke-linecap:round;
+               transition:stroke-dasharray .6s ease, stroke-dashoffset .6s ease; }
+  .donut-center{ position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+  .donut-center .big{ font-family:var(--display); font-weight:700; font-size:2.4rem; line-height:1; }
+  .donut-center .small{ color:var(--ink-soft); font-size:.85rem; margin-top:.2rem; }
+  .legend{ display:grid; grid-template-columns:1fr 1fr; gap:.6rem .9rem; width:100%; }
+  .legend .item{ display:flex; align-items:center; gap:.5rem; font-weight:600; }
+  .legend .swatch{ width:14px; height:14px; border-radius:5px; flex:none; }
+  .legend .cnt{ margin-left:auto; color:var(--ink-soft); font-weight:700; }
+
+  .change-pin{ margin-top:1rem; display:none; gap:.6rem; flex-wrap:wrap; align-items:center; }
+  .change-pin input{ width:120px; border:1px solid var(--line); border-radius:12px; padding:.5em; font-family:var(--display);
+                     font-size:1rem; letter-spacing:.2em; text-align:center; }
+  .pin-msg{ font-size:.9rem; color:var(--sage); font-weight:700; }
+
+  /* attendance history (new, same design language) */
+  .att-controls{ display:flex; flex-wrap:wrap; gap:.9rem; align-items:flex-end; margin-bottom:1rem; }
+  .att-controls label{ display:flex; flex-direction:column; gap:.3rem; font-weight:700; font-size:.8rem;
+                       color:var(--ink-soft); letter-spacing:.02em; }
+  .att-controls input[type=date], .att-controls select{ border:1px solid var(--line); border-radius:12px;
+                       padding:.55em .7em; font-family:var(--body); font-size:1rem; color:var(--ink); background:#fff; }
+  .att-summary{ display:flex; flex-wrap:wrap; gap:1.4rem; margin:.2rem 0 .4rem; font-weight:700; font-size:1rem; }
+  .att-summary .k{ color:var(--ink-soft); font-weight:600; margin-right:.35rem; }
+  .att-block h3{ font-family:var(--display); font-weight:600; font-size:1rem; margin:1.1rem 0 .5rem; }
+  .chips{ display:flex; flex-wrap:wrap; gap:.4rem; }
+  .chip{ min-width:2.1em; text-align:center; padding:.35em .5em; border-radius:10px;
+         font-family:var(--display); font-weight:600; font-size:.95rem; }
+  .chip.in{ background:var(--tint-1); color:var(--ink); }
+  .chip.out{ background:#FBE8E1; color:#9A5A49; }
+  .att-empty{ color:var(--ink-soft); }
+  .export-hint{ color:var(--ink-soft); font-size:.8rem; margin-top:.5rem; }
+
+  @media (prefers-reduced-motion: reduce){
+    .bubble{ display:none; }
+    .screen, .check-ring, .check-ring path, .donut .seg{ animation:none; transition:none; }
+    .check-ring path{ stroke-dashoffset:0; }
+  }
+</style>
+</head>
+<body>
+
+<div id="ambient"></div>
+
+<div class="stage">
+
+  <!-- ============ STUDENT: HOME ============ -->
+  <section class="screen active" id="screen-home" aria-label="Choose your class number">
+    <p class="eyebrow" id="home-eyebrow">Class Check-In</p>
+    <h1>Good morning!</h1>
+    <p class="subtitle">Tap your class number</p>
+    <div class="number-grid" id="number-grid"></div>
+    <div id="home-empty" style="display:none;">
+      <p class="muted-msg">No class is set up yet.<br>Tap the lock in the corner to open the teacher dashboard.</p>
+    </div>
+  </section>
+
+  <!-- ============ STUDENT: FEELINGS ============ -->
+  <section class="screen" id="screen-feel" aria-label="How are you feeling today?">
+    <button class="back-btn" id="back-btn" type="button">&larr; Back</button>
+    <h1>How are you feeling today?</h1>
+    <div class="feel-grid">
+      <button class="feel-btn great"   type="button" data-feel="Great"><span class="emoji" aria-hidden="true">😊</span><span class="label">Great</span></button>
+      <button class="feel-btn okay"    type="button" data-feel="Okay"><span class="emoji" aria-hidden="true">🙂</span><span class="label">Okay</span></button>
+      <button class="feel-btn tired"   type="button" data-feel="Tired"><span class="emoji" aria-hidden="true">😴</span><span class="label">Tired</span></button>
+      <button class="feel-btn support" type="button" data-feel="Support"><span class="emoji" aria-hidden="true">💬</span><span class="label">I need support</span></button>
+    </div>
+  </section>
+
+  <!-- ============ STUDENT: CONFIRMATION ============ -->
+  <section class="screen" id="screen-done" aria-label="You are checked in" aria-live="polite">
+    <div class="check-ring"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M25 52 L43 70 L76 32"/></svg></div>
+    <h1>You're checked in!</h1>
+    <p class="subtitle">Have a great class!</p>
+    <p id="support-note">Your teacher will check in with you.</p>
+  </section>
+
+  <!-- ============ TEACHER: PIN ============ -->
+  <section class="screen" id="screen-pin" aria-label="Teacher access">
+    <div class="pin-card" id="pin-card">
+      <h1 style="font-size:1.6rem;">Teacher access</h1>
+      <p class="subtitle" style="font-size:1.05rem; margin-bottom:.4rem;">Enter your PIN</p>
+      <div class="pin-dots" id="pin-dots"></div>
+      <div class="keypad" id="keypad"></div>
+      <button class="pin-cancel" id="pin-cancel" type="button">Cancel</button>
+    </div>
+  </section>
+
+  <!-- ============ TEACHER: DASHBOARD ============ -->
+  <section class="screen" id="screen-dash" aria-label="Teacher dashboard">
+    <div class="dash-head">
+      <div>
+        <h1>Teacher dashboard</h1>
+        <span class="dash-date" id="dash-date"></span>
+      </div>
+      <div style="display:flex; gap:.6rem; flex-wrap:wrap;">
+        <button class="btn ghost" id="btn-changepin" type="button">Settings</button>
+        <button class="btn primary" id="btn-exit" type="button">Back to kiosk</button>
+      </div>
+    </div>
+
+    <div class="change-pin" id="changepin-box">
+      <input type="password" id="pin-cur" inputmode="numeric" placeholder="Current PIN" aria-label="Current PIN">
+      <input type="password" id="pin-new" inputmode="numeric" placeholder="New PIN" aria-label="New PIN">
+      <input type="password" id="pin-conf" inputmode="numeric" placeholder="Confirm new PIN" aria-label="Confirm new PIN">
+      <button class="btn primary tiny" id="pin-save" type="button">Save PIN</button>
+      <span class="pin-msg" id="pin-msg"></span>
+    </div>
+
+    <div class="dash-grid">
+      <div class="panel">
+        <h2>Class periods</h2>
+        <p class="hint">Tap the circle to set the active class. Edit names, and use &minus;/+ to set how many students are in each class (a new student who joins is just a +1).</p>
+        <div id="period-list"></div>
+        <button class="btn ghost" id="btn-add" type="button" style="margin-top:.4rem;">+ Add class period</button>
+      </div>
+
+      <div class="panel">
+        <h2>Today's feelings <span class="active-badge" id="donut-period">—</span></h2>
+        <p class="hint">Group totals only for the active class. Individual responses are never stored.</p>
+        <div class="donut-wrap">
+          <div class="donut">
+            <svg viewBox="0 0 100 100" id="donut-svg"></svg>
+            <div class="donut-center"><div class="big" id="donut-total">0</div><div class="small">checked in</div></div>
+          </div>
+          <div class="legend" id="donut-legend"></div>
+          <button class="btn danger tiny" id="btn-clear" type="button">Clear today's counts</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:clamp(16px,2vw,26px);">
+      <h2>Attendance history</h2>
+      <p class="hint">Which class numbers checked in on a given day. This is kept separate from the mood totals above, and moods are never linked to a number.</p>
+      <div class="att-controls">
+        <label>Date<input type="date" id="att-date"></label>
+        <label>Class period<select id="att-period"></select></label>
+        <button class="btn primary tiny" id="btn-export" type="button">Export attendance CSV</button>
+      </div>
+      <div class="att-summary" id="att-summary"></div>
+      <div class="att-block"><h3>Checked in</h3><div class="chips" id="att-present"></div></div>
+      <div class="att-block"><h3>Did not check in</h3><div class="chips" id="att-absent"></div></div>
+      <p class="export-hint" id="export-hint">The CSV includes date, period, class number, and status. It works on the tablet; the preview here may block the download.</p>
+    </div>
+  </section>
+
+</div>
+
+<button class="lock-btn" id="lock-btn" type="button" aria-label="Teacher access">🔒</button>
+
+<script>
+/* ============================================================
+   DEFAULTS  — used only the very first time the site runs.
+   After that, everything is edited from the teacher dashboard
+   and saved on the tablet.
+   ============================================================ */
+const DEFAULT_PIN = "1234";           // change this from the dashboard anytime
+const DEFAULT_PERIODS = [
+  { name: "1st Period", count: 27 },
+  { name: "2nd Period", count: 18 },
+];
+
+const RETURN_DELAY_MS = 4000;   // how long the "checked in" screen stays up
+const IDLE_TIMEOUT_MS = 25000;  // reset to home if a student walks off mid check-in
+const STORAGE_KEY = "classCheckin.v2";
+const FEELS = [
+  { key:"Great",   emoji:"😊", color:"var(--sage)"  },
+  { key:"Okay",    emoji:"🙂", color:"var(--honey)" },
+  { key:"Tired",   emoji:"😴", color:"var(--sky)"   },
+  { key:"Support", emoji:"💬", color:"var(--coral)" },
+];
+/* ============================================================ */
+
+/* ---- storage that survives on a real tablet, and falls back
+        to memory inside sandboxed previews so nothing crashes ---- */
+const mem = {};
+const Store = {
+  read(){
+    try { const v = localStorage.getItem(STORAGE_KEY); return v ? JSON.parse(v) : null; }
+    catch(e){ return mem[STORAGE_KEY] || null; }
+  },
+  write(obj){
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(obj)); }
+    catch(e){ mem[STORAGE_KEY] = obj; }
+  }
+};
+
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'p' + Date.now() + Math.random().toString(16).slice(2));
+function todayKey(){
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+function prettyDate(){
+  return new Date().toLocaleDateString(undefined, { weekday:'long', month:'long', day:'numeric' });
+}
+
+/* ---- state ---- */
+let state = load();
+function load(){
+  const saved = Store.read();
+  if (saved && saved.periods){
+    // normalize older saves so new features have somewhere to write
+    saved.checkins = saved.checkins || {};
+    saved.attendance = saved.attendance || {};   // { date: { periodId: { size, present:[numbers] } } }
+    saved.pin = saved.pin || DEFAULT_PIN;
+    return saved;
+  }
+  const periods = DEFAULT_PERIODS.map(p => ({ id: uid(), name: p.name, count: p.count }));
+  return { pin: DEFAULT_PIN, activeId: periods[0].id, periods, checkins: {}, attendance: {} };
+}
+function save(){ Store.write(state); }
+function activePeriod(){ return state.periods.find(p => p.id === state.activeId) || state.periods[0] || null; }
+function todayCounts(periodId){
+  const day = state.checkins[todayKey()] || {};
+  return day[periodId] || { Great:0, Okay:0, Tired:0, Support:0 };
+}
+function attendanceFor(date, periodId){
+  const day = state.attendance[date] || {};
+  return day[periodId] || null;
+}
+function recordCheckin(periodId, feel, number){
+  const t = todayKey();
+  const p = state.periods.find(x=>x.id===periodId);
+
+  // 1) anonymous mood total  — no number is attached here, ever
+  state.checkins[t] = state.checkins[t] || {};
+  state.checkins[t][periodId] = state.checkins[t][periodId] || { Great:0, Okay:0, Tired:0, Support:0 };
+  state.checkins[t][periodId][feel]++;
+
+  // 2) attendance  — records presence of a number, with no feeling attached
+  if (number != null){
+    state.attendance[t] = state.attendance[t] || {};
+    const rec = state.attendance[t][periodId] || { size: 0, present: [] };
+    if (!rec.present.includes(number)) rec.present.push(number);
+    rec.size = Math.max(rec.size, (p ? p.count : 0), number);
+    state.attendance[t][periodId] = rec;
+  }
+  save();
+}
+
+/* ---- screen navigation ---- */
+const screens = ['home','feel','done','pin','dash'].reduce((a,n)=>{a[n]=document.getElementById('screen-'+n);return a;},{});
+const lockBtn = document.getElementById('lock-btn');
+const backBtn = document.getElementById('back-btn');
+const supportNote = document.getElementById('support-note');
+let returnTimer=null, idleTimer=null;
+let pendingNumber=null;   // held only between number tap and feeling; never stored with a feeling
+
+function show(name){
+  Object.values(screens).forEach(s=>s.classList.remove('active'));
+  screens[name].classList.add('active');
+  lockBtn.style.display = (name==='home') ? 'flex' : 'none';
+  backBtn.style.display = (name==='feel') ? 'inline-block' : 'none';
+  clearTimeout(idleTimer);
+  if (name==='feel') idleTimer = setTimeout(goHome, IDLE_TIMEOUT_MS);
+  if (name==='home') renderHome();
+  if (name==='dash') renderDash();
+  window.scrollTo(0,0);
+}
+function goHome(){ clearTimeout(returnTimer); clearTimeout(idleTimer); pendingNumber=null; supportNote.style.display='none'; show('home'); }
+
+/* ---- student home ---- */
+function renderHome(){
+  const p = activePeriod();
+  const grid = document.getElementById('number-grid');
+  const empty = document.getElementById('home-empty');
+  const eyebrow = document.getElementById('home-eyebrow');
+  grid.innerHTML = '';
+  if (!p || p.count < 1){ grid.style.display='none'; empty.style.display='block'; eyebrow.textContent='Class Check-In'; return; }
+  grid.style.display='grid'; empty.style.display='none';
+  eyebrow.textContent = p.name;
+  for (let n=1; n<=p.count; n++){
+    const b = document.createElement('button');
+    b.type='button'; b.className='num-btn'; b.textContent=n; b.setAttribute('aria-label','Number '+n);
+    b.addEventListener('click', ()=>{ pendingNumber=n; show('feel'); });
+    grid.appendChild(b);
+  }
+}
+
+/* ---- feelings ---- */
+document.querySelectorAll('.feel-btn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    const feel = btn.dataset.feel;
+    const p = activePeriod();
+    if (p) recordCheckin(p.id, feel, pendingNumber);  // mood total + attendance, kept unlinked
+    pendingNumber=null;
+    supportNote.style.display = (feel==='Support') ? 'block' : 'none';
+    if (screens.dash.classList.contains('active')){ drawDonut(); renderHistory(); } // keep live if teacher is watching
+    show('done');
+    returnTimer = setTimeout(goHome, RETURN_DELAY_MS);
+  });
+});
+backBtn.addEventListener('click', goHome);
+
+/* ---- PIN entry ---- */
+let entered = '';
+const pinDots = document.getElementById('pin-dots');
+const pinCard = document.getElementById('pin-card');
+function buildKeypad(){
+  const pad = document.getElementById('keypad');
+  const keys = ['1','2','3','4','5','6','7','8','9','⌫','0','OK'];
+  keys.forEach(k=>{
+    const b=document.createElement('button'); b.type='button'; b.textContent=k;
+    if (k==='⌫'||k==='OK') b.classList.add('util');
+    b.addEventListener('click', ()=>pinPress(k));
+    pad.appendChild(b);
+  });
+}
+function renderDots(){
+  const len = Math.max(state.pin.length, entered.length, 4);
+  pinDots.innerHTML='';
+  for (let i=0;i<len;i++){ const s=document.createElement('span'); if(i<entered.length) s.classList.add('filled'); pinDots.appendChild(s); }
+}
+function pinPress(k){
+  if (k==='⌫'){ entered=entered.slice(0,-1); renderDots(); return; }
+  if (k==='OK'){ checkPin(); return; }
+  if (entered.length<8){ entered+=k; renderDots(); }
+  if (entered.length===state.pin.length) checkPin();
+}
+function checkPin(){
+  if (entered===state.pin){ entered=''; renderDots(); show('dash'); }
+  else { pinCard.classList.add('err'); setTimeout(()=>pinCard.classList.remove('err'),400); entered=''; renderDots(); }
+}
+lockBtn.addEventListener('click', ()=>{ entered=''; renderDots(); show('pin'); });
+document.getElementById('pin-cancel').addEventListener('click', goHome);
+
+/* ---- dashboard ---- */
+function renderDash(){
+  document.getElementById('dash-date').textContent = prettyDate();
+  renderPeriods();
+  drawDonut();
+  refreshHistoryControls(true);
+  renderHistory();
+  // reset settings box
+  document.getElementById('changepin-box').style.display='none';
+  document.getElementById('pin-msg').textContent='';
+  document.getElementById('pin-cur').value='';
+  document.getElementById('pin-new').value=''; document.getElementById('pin-conf').value='';
+}
+
+function renderPeriods(){
+  const list = document.getElementById('period-list');
+  list.innerHTML='';
+  state.periods.forEach(p=>{
+    const row=document.createElement('div');
+    row.className='period-row'+(p.id===state.activeId?' active':'');
+
+    const dot=document.createElement('button');
+    dot.className='active-dot'; dot.type='button'; dot.title='Set as active class';
+    dot.setAttribute('aria-label','Set '+p.name+' as active class');
+    dot.innerHTML='<span class="inner"></span>';
+    dot.addEventListener('click', ()=>{ state.activeId=p.id; save(); renderPeriods(); drawDonut(); refreshHistoryControls(); renderHistory(); });
+
+    const name=document.createElement('input');
+    name.className='pname'; name.value=p.name; name.setAttribute('aria-label','Class name');
+    name.addEventListener('change', ()=>{ p.name=name.value.trim()||p.name; name.value=p.name; save(); if(p.id===state.activeId) drawDonut(); refreshHistoryControls(); renderHistory(); });
+
+    const step=document.createElement('div'); step.className='stepper';
+    const minus=document.createElement('button'); minus.type='button'; minus.textContent='−'; minus.setAttribute('aria-label','Remove a student');
+    const inp=document.createElement('input'); inp.type='text'; inp.inputMode='numeric'; inp.value=p.count; inp.setAttribute('aria-label','Number of students');
+    const plus=document.createElement('button'); plus.type='button'; plus.textContent='+'; plus.setAttribute('aria-label','Add a student');
+    const setCount=(v)=>{ p.count=Math.max(0,Math.min(60, v|0)); inp.value=p.count; save(); };
+    minus.addEventListener('click', ()=>setCount(p.count-1));
+    plus.addEventListener('click', ()=>setCount(p.count+1));
+    inp.addEventListener('change', ()=>{ const n=parseInt(inp.value,10); setCount(isNaN(n)?p.count:n); });
+    step.append(minus, inp, plus);
+
+    const del=document.createElement('button');
+    del.className='row-del'; del.type='button'; del.textContent='🗑'; del.title='Delete this class';
+    let armed=false, t=null;
+    del.addEventListener('click', ()=>{
+      if(!armed){ armed=true; del.classList.add('confirm'); del.textContent='Delete?';
+        t=setTimeout(()=>{armed=false; del.classList.remove('confirm'); del.textContent='🗑';},2500); return; }
+      clearTimeout(t);
+      state.periods = state.periods.filter(x=>x.id!==p.id);
+      if (state.activeId===p.id) state.activeId = state.periods[0] ? state.periods[0].id : null;
+      save(); renderPeriods(); drawDonut(); refreshHistoryControls(); renderHistory();
+    });
+
+    row.append(dot, name, step, del);
+    list.appendChild(row);
+  });
+}
+
+document.getElementById('btn-add').addEventListener('click', ()=>{
+  const p={ id:uid(), name:'New Period', count:20 };
+  state.periods.push(p);
+  if(!state.activeId) state.activeId=p.id;
+  save(); renderPeriods(); drawDonut(); refreshHistoryControls(); renderHistory();
+});
+
+/* ---- donut ---- */
+const R=40, C=2*Math.PI*R;
+function drawDonut(){
+  const p=activePeriod();
+  const svg=document.getElementById('donut-svg');
+  const legend=document.getElementById('donut-legend');
+  const totalEl=document.getElementById('donut-total');
+  document.getElementById('donut-period').textContent = p ? p.name : '—';
+  svg.innerHTML=''; legend.innerHTML='';
+  const counts = p ? todayCounts(p.id) : {Great:0,Okay:0,Tired:0,Support:0};
+  const total = FEELS.reduce((s,f)=>s+counts[f.key],0);
+  totalEl.textContent = total;
+
+  // background ring
+  const bg=document.createElementNS('http://www.w3.org/2000/svg','circle');
+  bg.setAttribute('class','seg'); bg.setAttribute('cx',50); bg.setAttribute('cy',50); bg.setAttribute('r',R);
+  bg.setAttribute('stroke','var(--line)'); bg.setAttribute('stroke-dasharray',C); bg.setAttribute('stroke-linecap','butt');
+  svg.appendChild(bg);
+
+  let offset=0;
+  FEELS.forEach(f=>{
+    const val=counts[f.key];
+    if (total>0 && val>0){
+      const frac=val/total;
+      const len=frac*C;
+      const seg=document.createElementNS('http://www.w3.org/2000/svg','circle');
+      seg.setAttribute('class','seg'); seg.setAttribute('cx',50); seg.setAttribute('cy',50); seg.setAttribute('r',R);
+      seg.setAttribute('stroke',f.color);
+      // small visual gap between segments for cuteness
+      const gap=total>1?2:0;
+      seg.setAttribute('stroke-dasharray', Math.max(0,len-gap)+' '+(C-Math.max(0,len-gap)));
+      seg.setAttribute('stroke-dashoffset', -offset);
+      svg.appendChild(seg);
+      offset+=len;
+    }
+    const item=document.createElement('div'); item.className='item';
+    item.innerHTML='<span class="swatch" style="background:'+f.color+'"></span>'+
+                   '<span>'+f.emoji+' '+(f.key==='Support'?'Support':f.key)+'</span>'+
+                   '<span class="cnt">'+val+'</span>';
+    legend.appendChild(item);
+  });
+}
+
+/* ---- clear today's counts (two-tap confirm) ---- */
+const clearBtn=document.getElementById('btn-clear');
+let clearArmed=false, clearT=null;
+clearBtn.addEventListener('click', ()=>{
+  const p=activePeriod(); if(!p) return;
+  if(!clearArmed){ clearArmed=true; clearBtn.textContent='Tap again to clear';
+    clearT=setTimeout(()=>{clearArmed=false; clearBtn.textContent="Clear today's counts";},2500); return; }
+  clearTimeout(clearT); clearArmed=false; clearBtn.textContent="Clear today's counts";
+  const t=todayKey();
+  if (state.checkins[t]) delete state.checkins[t][p.id];
+  save(); drawDonut();
+});
+
+/* ---- change PIN ---- */
+document.getElementById('btn-changepin').addEventListener('click', ()=>{
+  const box=document.getElementById('changepin-box');
+  box.style.display = box.style.display==='flex' ? 'none' : 'flex';
+});
+document.getElementById('pin-save').addEventListener('click', ()=>{
+  const cur=document.getElementById('pin-cur').value.trim();
+  const a=document.getElementById('pin-new').value.trim();
+  const b=document.getElementById('pin-conf').value.trim();
+  const msg=document.getElementById('pin-msg');
+  const fail=(t)=>{ msg.style.color='var(--coral)'; msg.textContent=t; };
+  if (cur!==state.pin){ fail('Current PIN is incorrect.'); return; }
+  if (a.length<4 || !/^\d+$/.test(a)){ fail('New PIN must be at least 4 digits.'); return; }
+  if (a!==b){ fail('New PINs do not match.'); return; }
+  if (a===state.pin){ fail('Please pick a PIN different from the current one.'); return; }
+  state.pin=a; save();                         // saved on this device
+  msg.style.color='var(--sage)'; msg.textContent='PIN updated ✓';
+  document.getElementById('pin-cur').value='';
+  document.getElementById('pin-new').value=''; document.getElementById('pin-conf').value='';
+});
+document.getElementById('btn-exit').addEventListener('click', goHome);
+
+/* ---- attendance history ---- */
+const attDate = document.getElementById('att-date');
+const attPeriod = document.getElementById('att-period');
+
+function refreshHistoryControls(resetDate){
+  if (resetDate && !attDate.value) attDate.value = todayKey();
+  const keep = attPeriod.value;
+  attPeriod.innerHTML='';
+  state.periods.forEach(p=>{
+    const o=document.createElement('option'); o.value=p.id; o.textContent=p.name; attPeriod.appendChild(o);
+  });
+  // keep prior selection, else default to the active class
+  if (state.periods.some(p=>p.id===keep)) attPeriod.value=keep;
+  else if (state.activeId) attPeriod.value=state.activeId;
+}
+
+function attendanceView(date, periodId){
+  const p = state.periods.find(x=>x.id===periodId);
+  const rec = attendanceFor(date, periodId);
+  const size = rec ? rec.size : (p ? p.count : 0);
+  const present = (rec ? rec.present.slice() : []).sort((a,b)=>a-b);
+  const presentSet = new Set(present);
+  const absent = [];
+  for (let n=1;n<=size;n++) if (!presentSet.has(n)) absent.push(n);
+  return { period:p, size, present, absent, hasRecord: !!rec };
+}
+
+function renderHistory(){
+  if (!attPeriod.value) return;
+  const date = attDate.value || todayKey();
+  const v = attendanceView(date, attPeriod.value);
+  const summary = document.getElementById('att-summary');
+  const presentEl = document.getElementById('att-present');
+  const absentEl = document.getElementById('att-absent');
+
+  const niceDate = new Date(date+'T00:00:00').toLocaleDateString(undefined,{weekday:'long', month:'long', day:'numeric', year:'numeric'});
+  summary.innerHTML =
+    '<span><span class="k">Date</span>'+niceDate+'</span>'+
+    '<span><span class="k">Class</span>'+(v.period? v.period.name : '—')+'</span>'+
+    '<span><span class="k">Class size</span>'+v.size+'</span>'+
+    '<span><span class="k">Checked in</span>'+v.present.length+'</span>';
+
+  const chips=(arr,cls)=> arr.length ? arr.map(n=>'<span class="chip '+cls+'">'+n+'</span>').join('')
+                                     : '<span class="att-empty">None</span>';
+  if (!v.hasRecord && v.size===0){
+    presentEl.innerHTML='<span class="att-empty">No check-ins recorded for this day.</span>';
+    absentEl.innerHTML='<span class="att-empty">&nbsp;</span>';
+  } else {
+    presentEl.innerHTML = chips(v.present,'in');
+    absentEl.innerHTML  = chips(v.absent,'out');
+  }
+}
+attDate.addEventListener('change', renderHistory);
+attPeriod.addEventListener('change', renderHistory);
+
+/* ---- CSV export (attendance only; no mood data) ---- */
+function csvCell(val){
+  const s = String(val);
+  return /[",\n\r]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s;
+}
+document.getElementById('btn-export').addEventListener('click', ()=>{
+  const date = attDate.value || todayKey();
+  const v = attendanceView(date, attPeriod.value);
+  const periodName = v.period ? v.period.name : 'Class';
+  const rows = [['Date','Period','Class Number','Status']];
+  for (let n=1;n<=v.size;n++){
+    rows.push([date, periodName, n, v.present.includes(n) ? 'Present' : 'Absent']);
+  }
+  const csv = rows.map(r=>r.map(csvCell).join(',')).join('\r\n');
+  const hint = document.getElementById('export-hint');
+  try{
+    const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const safe = periodName.replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'');
+    a.href = url; a.download = 'attendance_'+safe+'_'+date+'.csv';
+    document.body.appendChild(a); a.click();
+    document.body.removeChild(a); URL.revokeObjectURL(url);
+    hint.style.color='var(--sage)'; hint.textContent='Exported '+a.download+' ('+v.size+' rows).';
+  }catch(e){
+    hint.style.color='var(--coral)'; hint.textContent='This preview blocked the download. It will work on the tablet or deployed site.';
+  }
+});
+
+/* ---- keep live across tabs on the same device ---- */
+window.addEventListener('storage', (e)=>{
+  if (e.key===STORAGE_KEY){ state=load(); if(screens.dash.classList.contains('active')) renderDash(); if(screens.home.classList.contains('active')) renderHome(); }
+});
+
+/* ---- ambient bubbles ---- */
+(function seedBubbles(){
+  const layer=document.getElementById('ambient');
+  const colors=['#7FA694','#EFC77A','#A8B8D8','#E8917A'];
+  for(let i=0;i<9;i++){
+    const b=document.createElement('div'); b.className='bubble';
+    const size=40+Math.random()*120;
+    b.style.width=size+'px'; b.style.height=size+'px';
+    b.style.left=Math.random()*100+'vw'; b.style.background=colors[i%colors.length];
+    b.style.animationDuration=(16+Math.random()*16)+'s'; b.style.animationDelay=(-Math.random()*20)+'s';
+    layer.appendChild(b);
+  }
+})();
+
+/* ---- boot ---- */
+buildKeypad();
+renderDots();
+show('home');
+</script>
+</body>
+</html>
